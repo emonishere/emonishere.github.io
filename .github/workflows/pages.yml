@@ -1,0 +1,49 @@
+name: Deploy site to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+      - name: Unzip site
+        run: |
+          mkdir -p site
+          unzip -o emonishere-github-io-site.zip -d site
+          rm -rf site/__MACOSX
+          if [ ! -f site/index.html ]; then
+            inner=$(find site -mindepth 2 -maxdepth 2 -name index.html | head -n 1)
+            if [ -n "$inner" ]; then
+              dir=$(dirname "$inner")
+              cp -a "$dir"/. site/
+              rm -rf "$dir"
+            fi
+          fi
+          ls -la site
+          test -f site/index.html
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
